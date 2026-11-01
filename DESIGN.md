@@ -936,6 +936,11 @@ Catalog album and library playlist stories include deterministic playing and
 paused rows so the shared icon, button depth, and interactions can be reviewed
 without audio playback.
 
+Queue stories cover populated and empty content, the playing row, multi-selection,
+and unavailable tracks. Their local fixtures preserve the production title-over-
+artist metadata hierarchy, and selection clearing and removal remain interactive
+without touching playback or library data.
+
 ### Checks
 
 1. Run `npx @google/design.md lint DESIGN.md`. It must report no errors.
