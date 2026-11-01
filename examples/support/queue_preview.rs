@@ -117,7 +117,11 @@ impl Render for Preview {
                 let unavailable = track.unavailable.is_some();
                 let playing = self.playing == Some(index);
                 let selected = self.selected.contains(&index);
+                // Production queue rows are sized by the virtualized list. Keep
+                // the static Workbench stack from flex-shrinking a row and its
+                // one-pixel divider into a neighboring row.
                 let row = ui::track_row(index, playing)
+                    .flex_shrink_0()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.selected.contains(&index) {
                             this.selected.retain(|candidate| *candidate != index);
