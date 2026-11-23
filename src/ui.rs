@@ -1473,8 +1473,7 @@ pub fn track_play_lead(
     use crate::player::RowPlayback;
 
     div()
-        .w(size::track_lead_width())
-        .h(size::track_lead_height())
+        .size(size::track_lead_face())
         .flex_shrink_0()
         .flex()
         .items_center()

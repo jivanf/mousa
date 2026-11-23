@@ -209,12 +209,9 @@ components:
   button-destructive:
     backgroundColor: "{colors.danger}"
     textColor: "{colors.on-danger}"
-  track-lead-face:
+  track-lead:
     height: 48px
     width: 48px
-  track-lead-slot:
-    height: 51px
-    width: 56px
   button-row-action:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
@@ -719,10 +716,9 @@ Track tables in library, queue, and catalog details use plain click to select on
 an occurrence, Shift-click for an anchored range, and Ctrl+Shift-click to add a
 range. Selection is independent per table. Clicking a track row never starts
 playback; its Play button does. Search establishes the shared 48px square for
-track artwork and the Play/Pause button face in every listing. The shared
-leading slot uses the original 56px album number column in every track listing
-and reserves 51px vertically for the face and its 3px hard shadow. Album
-and queue rows retain their numbers at rest. The control changes to Pause only
+the leading slot, track artwork, and Play/Pause button face in every listing.
+The 3px hard shadow extends outside the slot, as in the original search layout.
+Album and queue rows retain their numbers at rest. The control changes to Pause only
 while the current track is playing. Album and library playlist rows use the
 same control. Clicking the current row control pauses or resumes without
 rebuilding the queue. Clicking another row starts that occurrence in its
@@ -852,8 +848,9 @@ action outcomes. Preview both variants with `catalog_gallery -- alert-success`
 and `catalog_gallery -- alert-info`.
 
 Collection tables start 32px below the header, with a 3px outer border and 56px
-rows separated by 1px rules. Number columns are 56px, duration columns 60px,
-both 14px regular Space Mono. Album rows omit redundant artist subtitles;
+rows separated by 1px rules. Number columns use the shared 48px leading slot,
+and duration columns are 60px. Both use 14px regular Space Mono. Album rows omit
+redundant artist subtitles;
 playlist rows retain them. These catalog rows retain their distinct layout from the existing
 library/queue rows while sharing track selection and action isolation.
 

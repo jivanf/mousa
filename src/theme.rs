@@ -283,12 +283,6 @@ pub mod size {
     pub fn track_lead_face() -> Pixels {
         px(48.)
     }
-    pub fn track_lead_width() -> Pixels {
-        px(56.)
-    }
-    pub fn track_lead_height() -> Pixels {
-        track_lead_face() + press::sm()
-    }
     pub fn row_action() -> Pixels {
         px(32.)
     } // icon buttons inside list rows
