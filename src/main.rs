@@ -1547,7 +1547,7 @@ impl Mousa {
                                                             )
                                                             .child(
                                                                 div()
-                                                                    .w(control_size::track_lead_slot())
+                                                                    .w(control_size::track_lead_width())
                                                                     .flex()
                                                                     .items_center()
                                                                     .justify_center()

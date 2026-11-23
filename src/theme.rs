@@ -231,9 +231,6 @@ pub mod catalog {
     pub fn action() -> Pixels {
         px(44.)
     }
-    pub fn number() -> Pixels {
-        px(56.)
-    }
     pub fn duration() -> Pixels {
         px(84.)
     }
@@ -286,7 +283,10 @@ pub mod size {
     pub fn track_lead_face() -> Pixels {
         px(48.)
     }
-    pub fn track_lead_slot() -> Pixels {
+    pub fn track_lead_width() -> Pixels {
+        px(56.)
+    }
+    pub fn track_lead_height() -> Pixels {
         track_lead_face() + press::sm()
     }
     pub fn row_action() -> Pixels {

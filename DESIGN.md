@@ -214,7 +214,7 @@ components:
     width: 48px
   track-lead-slot:
     height: 51px
-    width: 51px
+    width: 56px
   button-row-action:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
@@ -720,7 +720,8 @@ an occurrence, Shift-click for an anchored range, and Ctrl+Shift-click to add a
 range. Selection is independent per table. Clicking a track row never starts
 playback; its Play button does. Search establishes the shared 48px square for
 track artwork and the Play/Pause button face in every listing. The shared
-leading slot reserves 51px for the button face and its 3px hard shadow. Album
+leading slot uses the original 56px album number column in every track listing
+and reserves 51px vertically for the face and its 3px hard shadow. Album
 and queue rows retain their numbers at rest. The control changes to Pause only
 while the current track is playing. Album and library playlist rows use the
 same control. Clicking the current row control pauses or resumes without

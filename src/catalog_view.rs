@@ -1537,27 +1537,6 @@ impl CatalogView {
         let play = item.clone();
         let queue = item.clone();
         let save = item.clone();
-        let mut lead = div()
-            .relative()
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .w(if detail {
-                let marker = if selected {
-                    crate::theme::selection::marker()
-                } else {
-                    px(0.)
-                };
-                (metrics::number() - marker).max(size::track_lead_slot())
-            } else {
-                size::track_lead_slot()
-            })
-            .h(if detail {
-                metrics::track_row()
-            } else {
-                size::track_lead_slot()
-            });
         let resting = if let Some(n) = number {
             div()
                 .font_family(font::MONO)
@@ -1567,7 +1546,7 @@ impl CatalogView {
         } else {
             ui::track_artwork(item.thumbnail.as_deref())
         };
-        lead = lead.child(ui::track_play_lead(
+        let lead = ui::track_play_lead(
             ("catalog-play", index),
             resting,
             show_play.then_some(playback),
@@ -1583,7 +1562,7 @@ impl CatalogView {
                     this.activate_item(play.clone(), index, cx);
                 });
             }),
-        ));
+        );
         let hover_table = table.clone();
         let mut row = div()
             .id(("catalog-row", index))
