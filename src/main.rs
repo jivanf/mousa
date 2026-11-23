@@ -1093,13 +1093,7 @@ impl Mousa {
                         .child(format!("{:02}", i + 1))
                         .into_any_element()
                 } else {
-                    let source = thumbnail.map(|url| {
-                        mousa::artwork::source(
-                            mousa::catalog::thumbnail_path(&url),
-                            f32::from(layout::row_index()),
-                        )
-                    });
-                    ui::collection_artwork(source, layout::row_index())
+                    ui::track_artwork(thumbnail.as_deref())
                 };
                 let inverted = unavailable
                     && (is_active
@@ -1553,19 +1547,11 @@ impl Mousa {
                                                             )
                                                             .child(
                                                                 div()
-                                                                    .w(layout::row_index())
+                                                                    .w(control_size::track_lead_slot())
                                                                     .flex()
                                                                     .items_center()
                                                                     .justify_center()
-                                                                    .child(ui::collection_artwork(
-                                                                        track.thumbnail.as_ref().map(|url| {
-                                                                            mousa::artwork::source(
-                                                                                mousa::catalog::thumbnail_path(url),
-                                                                                f32::from(layout::row_index()),
-                                                                            )
-                                                                        }),
-                                                                        layout::row_index(),
-                                                                    )),
+                                                                    .child(ui::track_artwork(track.thumbnail.as_deref())),
                                                             )
                                                             .child(
                                                                 div()

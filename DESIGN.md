@@ -209,6 +209,12 @@ components:
   button-destructive:
     backgroundColor: "{colors.danger}"
     textColor: "{colors.on-danger}"
+  track-lead-face:
+    height: 48px
+    width: 48px
+  track-lead-slot:
+    height: 51px
+    width: 51px
   button-row-action:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
@@ -526,11 +532,11 @@ title (body-md) over artist (body-sm, secondary), duration in mono fixed at the
 right edge. Unknown lengths display `–:–`. Hover actions appear immediately to
 the left of the duration, retaining their space so neither metadata nor duration
 shifts on hover; each action is also revealed on keyboard focus.
-Actions (play, queue, move up, move down, remove) are shared 32px icon buttons
+Secondary actions (queue, move up, move down, remove) are shared 32px icon buttons
 with the standard sm hard shadow, revealed on row hover or individual keyboard
 focus (`.group("row")` and `.group_hover("row", ...)`). The play action uses one
 shared component in library, queue, and catalog track lists.
-Library playlist rows replace the index with the track's centered 36px square
+Library playlist rows replace the index with the track's centered 48px square
 thumbnail. Songs use their album artwork when supplied by the catalog, videos use
 their own thumbnail, and missing or unavailable cached artwork uses the disc fallback.
 Queue rows retain their position number.
@@ -712,8 +718,10 @@ metadata in the description or invent missing values.
 Track tables in library, queue, and catalog details use plain click to select one occurrence, Ctrl-click to toggle
 an occurrence, Shift-click for an anchored range, and Ctrl+Shift-click to add a
 range. Selection is independent per table. Clicking a track row never starts
-playback; its Play button does. The 32px button face plus its 4px offset shadow
-exactly matches the 36px artwork or index slot and changes to a Pause action only
+playback; its Play button does. Search establishes the shared 48px square for
+track artwork and the Play/Pause button face in every listing. The shared
+leading slot reserves 51px for the button face and its 3px hard shadow. Album
+and queue rows retain their numbers at rest. The control changes to Pause only
 while the current track is playing. Album and library playlist rows use the
 same control. Clicking the current row control pauses or resumes without
 rebuilding the queue. Clicking another row starts that occurrence in its

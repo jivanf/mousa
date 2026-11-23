@@ -1544,19 +1544,19 @@ impl CatalogView {
             .items_center()
             .justify_center()
             .w(if detail {
-                metrics::number()
-                    - if selected {
-                        crate::theme::selection::marker()
-                    } else {
-                        px(0.)
-                    }
+                let marker = if selected {
+                    crate::theme::selection::marker()
+                } else {
+                    px(0.)
+                };
+                (metrics::number() - marker).max(size::track_lead_slot())
             } else {
-                metrics::thumbnail()
+                size::track_lead_slot()
             })
             .h(if detail {
                 metrics::track_row()
             } else {
-                metrics::thumbnail()
+                size::track_lead_slot()
             });
         let resting = if let Some(n) = number {
             div()
@@ -1565,7 +1565,7 @@ impl CatalogView {
                 .child(n.to_string())
                 .into_any_element()
         } else {
-            cover(item.thumbnail.as_deref(), f32::from(metrics::thumbnail())).into_any_element()
+            ui::track_artwork(item.thumbnail.as_deref())
         };
         lead = lead.child(ui::track_play_lead(
             ("catalog-play", index),
@@ -2557,7 +2557,7 @@ impl Render for CatalogView {
                         .px(space::sm())
                         .border_b(border::hairline())
                         .border_color(color::ink())
-                        .child(div().size(metrics::thumbnail()).bg(color::canvas()))
+                        .child(div().size(size::track_lead_face()).bg(color::canvas()))
                         .child(
                             div()
                                 .flex_1()

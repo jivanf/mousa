@@ -219,9 +219,6 @@ pub mod catalog {
     pub fn recent_row() -> Pixels {
         px(48.)
     }
-    pub fn thumbnail() -> Pixels {
-        px(48.)
-    }
     pub fn cover() -> Pixels {
         px(192.)
     }
@@ -286,6 +283,12 @@ pub mod size {
         gpui::px(28.)
     }
     use super::*;
+    pub fn track_lead_face() -> Pixels {
+        px(48.)
+    }
+    pub fn track_lead_slot() -> Pixels {
+        track_lead_face() + press::sm()
+    }
     pub fn row_action() -> Pixels {
         px(32.)
     } // icon buttons inside list rows
@@ -341,9 +344,6 @@ pub mod layout {
     }
     pub fn time_label() -> Pixels {
         px(48.)
-    }
-    pub fn row_index() -> Pixels {
-        px(36.)
     }
     pub fn viewport_width() -> Pixels {
         px(1280.)
