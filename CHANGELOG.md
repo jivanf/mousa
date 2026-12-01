@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.5](https://github.com/jivanf/mousa/compare/v0.7.4...v0.7.5) - 2026-12-01
+
+### Fixes and performance
+
+- *(playback)* Verify YouTube streams before loading (#69)
+
 ## [0.7.4](https://github.com/jivanf/mousa/compare/v0.7.3...v0.7.4) - 2026-11-28
 
 ### Fixes and performance
