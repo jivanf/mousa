@@ -461,6 +461,8 @@ fn resolve_url(url: &str, cancel: &AtomicBool) -> Result<Stream, ResolveError> {
         "--ignore-config",
         "--no-playlist",
         "--skip-download",
+        // YouTube can advertise formats whose media URLs return HTTP 403.
+        "--check-formats",
         "--dump-single-json",
         "--no-warnings",
         "--socket-timeout",
