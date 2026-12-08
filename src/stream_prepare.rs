@@ -309,7 +309,47 @@ fn replacement(track: &Track, cancel: &AtomicBool) -> Option<(String, Stream)> {
         .next()
         .unwrap_or(&track.title)
         .trim();
-    let query = format!("{movement} {artist}");
+    let mut attempted = std::collections::HashSet::new();
+    let exact = format!("{movement} {artist}");
+    let fallback = replacement_fallback_query(&track.title, artist);
+    std::iter::once(exact).chain(fallback).find_map(|query| {
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
+        replacement_candidates(&query, cancel)?
+            .into_iter()
+            .filter(|item| replacement_matches(track, item))
+            .find_map(|item| {
+                let id = item["id"].as_str()?;
+                let url = format!("https://www.youtube.com/watch?v={id}");
+                if url == track.url || !attempted.insert(url.clone()) {
+                    return None;
+                }
+                resolve_url(&url, cancel).ok().map(|stream| (url, stream))
+            })
+    })
+}
+
+fn replacement_fallback_query(title: &str, artist: &str) -> Option<String> {
+    let (prefix, movement) = title.rsplit_once(':')?;
+    // Drop the movement label when the title includes a separate work segment.
+    let work = prefix
+        .rsplit_once(':')
+        .map_or(prefix, |(work, _)| work)
+        .trim();
+    let movement = movement
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .take(4)
+        .collect::<Vec<_>>()
+        .join(" ");
+    if work.is_empty() || movement.is_empty() {
+        return None;
+    }
+    Some(format!("{work} {movement} {artist}"))
+}
+
+fn replacement_candidates(query: &str, cancel: &AtomicBool) -> Option<Vec<Value>> {
     let mut command = Command::new(crate::integrations::ytdlp_path());
     #[cfg(target_os = "windows")]
     {
@@ -331,16 +371,15 @@ fn replacement(track: &Track, cancel: &AtomicBool) -> Option<(String, Stream)> {
         &format!("ytsearch20:{query}"),
     ]);
     let bytes = command_output(command, cancel, Duration::from_secs(25)).ok()?;
-    let value: Value = serde_json::from_slice(&bytes).ok()?;
-    value["entries"]
-        .as_array()?
-        .iter()
-        .filter(|item| replacement_matches(track, item))
-        .find_map(|item| {
-            let url = format!("https://www.youtube.com/watch?v={}", item["id"].as_str()?);
-            (url != track.url)
-                .then(|| resolve_url(&url, cancel).ok().map(|stream| (url, stream)))?
-        })
+    #[derive(serde::Deserialize)]
+    struct SearchResults {
+        entries: Vec<Value>,
+    }
+    Some(
+        serde_json::from_slice::<SearchResults>(&bytes)
+            .ok()?
+            .entries,
+    )
 }
 
 fn replacement_matches(track: &Track, item: &Value) -> bool {
@@ -860,6 +899,16 @@ mod tests {
             &track,
             &json!({"id":"replacement","title":"Liebster Immanuel - Chorus","channel":"Different orchestra","duration":284.})
         ));
+    }
+    #[test]
+    fn fallback_search_uses_work_and_opening_words_of_the_aria() {
+        let title = r#"J.S. Bach: Jauchzet Gott in allen Landen Cantata, BWV 51: 3. Aria: "Höchster, mache deine Güte ferner alle Morgen neu""#;
+        assert_eq!(
+            replacement_fallback_query(title, "Edith Mathis").as_deref(),
+            Some(
+                "J.S. Bach: Jauchzet Gott in allen Landen Cantata, BWV 51 Höchster mache deine Güte Edith Mathis"
+            )
+        );
     }
     #[test]
     fn known_bwv_157_replacement_matches_saved_metadata() {
