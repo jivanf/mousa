@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.6](https://github.com/jivanf/mousa/compare/v0.7.5...v0.7.6) - 2026-12-08
+
+### Fixes and performance
+
+- *(playback)* Retry unavailable track searches with work titles (#71)
+
 ## [0.7.5](https://github.com/jivanf/mousa/compare/v0.7.4...v0.7.5) - 2026-12-01
 
 ### Fixes and performance
