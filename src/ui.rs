@@ -1055,7 +1055,6 @@ pub fn track_row(index: usize, playing: bool) -> Stateful<Div> {
         .tab_index(0)
         .focus(|s| s.bg(color::canvas()).shadow(vec![shadow::focus_ring()]))
         .min_h(size::row())
-        .py(space::sm())
         .w_full()
         .flex()
         .items_center()
@@ -1457,6 +1456,13 @@ impl Render for TrackScrollbar {
     }
 }
 
+pub fn track_artwork(thumbnail: Option<&str>) -> AnyElement {
+    let size = size::track_lead_face();
+    let source = thumbnail
+        .map(|url| crate::artwork::source(crate::catalog::thumbnail_path(url), f32::from(size)));
+    collection_artwork(source, size)
+}
+
 /// Swap artwork or a number for the same Play/Pause control in every track list.
 pub fn track_play_lead(
     id: impl Into<ElementId>,
@@ -1467,14 +1473,14 @@ pub fn track_play_lead(
     use crate::player::RowPlayback;
 
     div()
-        .size(layout::row_index())
+        .size(size::track_lead_face())
         .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
         .child(if let Some(state) = revealed {
             track_action(button(id, "", color::surface()))
-                .size(size::row_action())
+                .size(size::track_lead_face())
                 .px(layout::zero())
                 .child(icon(
                     if state == RowPlayback::Playing {

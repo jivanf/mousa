@@ -143,7 +143,7 @@ impl Render for Preview {
                     }))
                     .child(ui::track_play_lead(
                         ("preview-play", i),
-                        ui::collection_artwork(None, mousa::theme::layout::row_index()),
+                        ui::track_artwork(None),
                         (self.hovered_track == Some(i)).then_some(playback),
                         cx.listener(move |this, action, _, cx| {
                             if repairing {
