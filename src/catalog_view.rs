@@ -1537,27 +1537,6 @@ impl CatalogView {
         let play = item.clone();
         let queue = item.clone();
         let save = item.clone();
-        let mut lead = div()
-            .relative()
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .w(if detail {
-                metrics::number()
-                    - if selected {
-                        crate::theme::selection::marker()
-                    } else {
-                        px(0.)
-                    }
-            } else {
-                metrics::thumbnail()
-            })
-            .h(if detail {
-                metrics::track_row()
-            } else {
-                metrics::thumbnail()
-            });
         let resting = if let Some(n) = number {
             div()
                 .font_family(font::MONO)
@@ -1565,9 +1544,9 @@ impl CatalogView {
                 .child(n.to_string())
                 .into_any_element()
         } else {
-            cover(item.thumbnail.as_deref(), f32::from(metrics::thumbnail())).into_any_element()
+            ui::track_artwork(item.thumbnail.as_deref())
         };
-        lead = lead.child(ui::track_play_lead(
+        let lead = ui::track_play_lead(
             ("catalog-play", index),
             resting,
             show_play.then_some(playback),
@@ -1583,7 +1562,7 @@ impl CatalogView {
                     this.activate_item(play.clone(), index, cx);
                 });
             }),
-        ));
+        );
         let hover_table = table.clone();
         let mut row = div()
             .id(("catalog-row", index))
@@ -2557,7 +2536,7 @@ impl Render for CatalogView {
                         .px(space::sm())
                         .border_b(border::hairline())
                         .border_color(color::ink())
-                        .child(div().size(metrics::thumbnail()).bg(color::canvas()))
+                        .child(div().size(size::track_lead_face()).bg(color::canvas()))
                         .child(
                             div()
                                 .flex_1()
