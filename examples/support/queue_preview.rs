@@ -132,7 +132,7 @@ impl Render for Preview {
                     }))
                     .child(
                         div()
-                            .w(layout::row_index())
+                            .w(size::track_lead_face())
                             .flex_shrink_0()
                             .font_family(font::MONO)
                             .text_size(text::secondary())
