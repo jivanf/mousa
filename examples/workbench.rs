@@ -8,6 +8,8 @@ mod collection_preview;
 #[allow(dead_code)]
 #[path = "gallery.rs"]
 mod components;
+#[path = "support/queue_preview.rs"]
+mod queue_preview;
 #[allow(dead_code)]
 #[path = "selection_gallery.rs"]
 mod selection;
@@ -100,6 +102,11 @@ const STORIES: &[(&str, &str)] = &[
     ("Library", "library-playlist-repairing"),
     ("Library", "library-playlist-repair-error"),
     ("Library", "library-playlist-repaired"),
+    ("Queue", "populated"),
+    ("Queue", "empty"),
+    ("Queue", "playing"),
+    ("Queue", "selection"),
+    ("Queue", "unavailable"),
 ];
 
 #[derive(Default, Serialize, Deserialize)]
@@ -136,6 +143,7 @@ impl Workbench {
     fn preview(index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyView {
         let (group, state) = STORIES[index];
         match group {
+            "Queue" => cx.new(|_| queue_preview::Preview::new(state)).into(),
             "Library" => cx
                 .new(|cx| collection_preview::Preview::new(state, window, cx))
                 .into(),

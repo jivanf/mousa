@@ -43,6 +43,28 @@ pub struct ChannelLink {
     pub destination: Destination,
 }
 impl Item {
+    /// Metadata shown below a playable collection row and carried into the queue.
+    /// Some YouTube responses omit linked artist runs even though the same credit
+    /// remains present in the row subtitle.
+    pub fn track_artist(&self) -> String {
+        if !self.artist.is_empty() {
+            return self.artist.clone();
+        }
+        self.subtitle
+            .split(['·', '•'])
+            .map(str::trim)
+            .filter(|part| {
+                !part.is_empty()
+                    && *part != self.kind
+                    && seconds(part).is_none()
+                    && !part.ends_with(" tracks")
+                    && !part.ends_with(" songs")
+                    && !part.ends_with(" episodes")
+            })
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
     /// Search rows navigate; watch endpoints are reserved for explicit playback.
     pub fn search_target(&self) -> Option<Self> {
         if self.kind == "Video" {
@@ -78,7 +100,7 @@ impl Item {
             playlist_index: 0,
             url: format!("https://www.youtube.com/watch?v={video}"),
             title: self.title.clone(),
-            artist: self.artist.clone(),
+            artist: self.track_artist(),
             duration: self.duration,
             thumbnail: self.thumbnail.clone(),
             unavailable: None,
@@ -635,4 +657,38 @@ pub fn load_thumbnail(url: &str) -> Result<()> {
         let _ = std::fs::remove_file(&temp);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Item;
+
+    #[test]
+    fn playable_track_keeps_subtitle_credit_when_linked_artist_is_missing() {
+        let item = Item {
+            title: "Erbarme dich".into(),
+            subtitle: "Song • Julia Hamari • Bach: St Matthew Passion • 6:42".into(),
+            kind: "Song".into(),
+            video: Some("video-id".into()),
+            duration: 402.,
+            ..Default::default()
+        };
+
+        assert_eq!(
+            item.track().unwrap().artist,
+            "Julia Hamari · Bach: St Matthew Passion"
+        );
+    }
+
+    #[test]
+    fn linked_artist_remains_the_preferred_queue_credit() {
+        let item = Item {
+            artist: "Julia Hamari".into(),
+            subtitle: "Song • Julia Hamari • Bach: St Matthew Passion • 6:42".into(),
+            kind: "Song".into(),
+            ..Default::default()
+        };
+
+        assert_eq!(item.track_artist(), "Julia Hamari");
+    }
 }
