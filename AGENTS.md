@@ -5,11 +5,11 @@
 Follow this workflow for every new repository task, including code, UI,
 documentation, tooling, and maintenance work:
 
-1. Create a new, dedicated Git worktree and branch before making changes.
-   Do not work in the primary checkout or reuse another task's worktree. Start
-   from current `main` unless the user specifies a different base or the task
-   depends on unmerged work; make that dependency explicit and preserve
-   unrelated changes.
+1. Update `main` from `origin/main` before making any changes, then create a
+   new, dedicated Git worktree and branch from that updated `main`. Do not work
+   in the primary checkout or reuse another task's worktree. Only start from a
+   different base when the user specifies one or the task depends on unmerged
+   work; make that dependency explicit and preserve unrelated changes.
 2. Use the task's worktree for all edits, checks, commits, and Workbench builds
    and installation. Keep the same worktree and branch throughout the task.
 3. Implement and verify the changes, update all affected Workbench states, commit
