@@ -9,7 +9,7 @@ use gpui_component::{
 use mousa::{
     db::{self, Playlist, Sort, Track},
     integrations,
-    player::{Command, PendingSeek, Player},
+    player::{Command, PendingSeek, PendingVolume, Player},
     sync,
 };
 use mousa::{
@@ -130,6 +130,8 @@ struct Mousa {
     pending_seek: Option<PendingSeek>,
     duration: f64,
     volume: f64,
+    volume_dragging: bool,
+    pending_volume: Option<PendingVolume>,
     audible_volume: f64,
     paused: bool,
     shuffle: bool,
@@ -266,6 +268,8 @@ impl Mousa {
             pending_seek: None,
             duration: 0.,
             volume: 70.,
+            volume_dragging: false,
+            pending_volume: None,
             audible_volume: 70.,
             paused: true,
             shuffle: false,
@@ -277,8 +281,18 @@ impl Mousa {
             repair_frame: 0,
         };
         app.subscriptions
-            .push(cx.subscribe(&volume_slider, |this, _, event, _| {
-                this.player.send(Command::Volume(event.value as f64 * 100.));
+            .push(cx.subscribe(&volume_slider, |this, _, event, cx| {
+                let volume = (event.value as f64 * 100.).clamp(0., 100.);
+                let changed = (this.volume - volume).abs() > 1e-6;
+                this.volume = volume;
+                if volume > 0. {
+                    this.audible_volume = volume;
+                }
+                this.volume_dragging = !event.committed;
+                if changed {
+                    this.pending_volume = Some(this.player.set_volume_with_preview(volume));
+                }
+                cx.notify();
             }));
         app.subscriptions
             .push(cx.subscribe(&seek, |this, _, event, cx| {
@@ -690,6 +704,15 @@ impl Mousa {
         } else {
             preview.unwrap_or(s.position)
         };
+        let volume_preview = self.pending_volume.as_ref().and_then(PendingVolume::volume);
+        if volume_preview.is_none() {
+            self.pending_volume = None;
+        }
+        let volume = if self.volume_dragging {
+            self.volume
+        } else {
+            volume_preview.unwrap_or(s.volume)
+        };
         let title = s
             .current()
             .map(|t| t.title.clone())
@@ -737,7 +760,7 @@ impl Mousa {
             || self.position != position
             || self.current_title != title
             || self.duration != s.duration
-            || self.volume != s.volume
+            || self.volume != volume
         {
             changed = true;
         }
@@ -746,7 +769,10 @@ impl Mousa {
         self.playing_id = playing_id;
         self.position = position;
         self.duration = s.duration;
-        self.volume = s.volume;
+        self.volume = volume;
+        if volume > 0. {
+            self.audible_volume = volume;
+        }
         self.paused = s.paused;
         let repairing = s.current().is_some_and(|track| track.unavailable.is_some()) && !s.paused;
         if repairing {
@@ -776,14 +802,18 @@ impl Mousa {
             cx.notify();
         }
     }
-    fn toggle_mute(&mut self) {
-        if self.volume > 0. {
+    fn toggle_mute(&mut self, cx: &mut Context<Self>) {
+        let target = if self.volume > 0. {
             self.audible_volume = self.volume;
-            self.player.send(Command::Volume(0.));
+            0.
         } else {
-            self.player
-                .send(Command::Volume(self.audible_volume.max(1.)));
-        }
+            self.audible_volume.max(1.)
+        };
+        self.volume = target;
+        self.pending_volume = Some(self.player.set_volume_with_preview(target));
+        self.volume_slider
+            .update(cx, |s, cx| s.sync(target as f32 / 100., false, cx));
+        cx.notify();
     }
     fn edit_playlist(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.selected else {
@@ -2188,26 +2218,27 @@ impl Render for Mousa {
             .child(
                 icon_button(
                     "mute",
-                    if self.volume == 0. {
+                    if self.volume <= 0. {
                         "volume-off"
                     } else {
                         "volume"
                     },
                     "Mute / restore volume (Ctrl+M)",
-                    self.volume == 0.,
+                    self.volume <= 0.,
                     false,
                     false,
                 )
                 .occlude()
-                .on_click(cx.listener(|this, _, _, _| this.toggle_mute())),
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_mute(cx))),
             )
             .child(div().flex_1().min_w_0().child(self.volume_slider.clone()))
             .child(
                 div()
                     .w(layout::time_label())
+                    .text_right()
                     .font_family(font::MONO)
                     .font_weight(FontWeight::BOLD)
-                    .child(format!("{}%", self.volume as u32)),
+                    .child(format!("{}%", self.volume.clamp(0., 100.).round() as u32)),
             );
         let player = ui::player_panel(
             info,
@@ -2283,7 +2314,7 @@ impl Render for Mousa {
             .on_action(
                 cx.listener(|this, _: &ToggleRepeat, _, _| this.player.send(Command::Repeat)),
             )
-            .on_action(cx.listener(|this, _: &ToggleMute, _, _| this.toggle_mute()))
+            .on_action(cx.listener(|this, _: &ToggleMute, _, cx| this.toggle_mute(cx)))
             .size_full()
             .bg(color::canvas())
             .text_color(color::ink())

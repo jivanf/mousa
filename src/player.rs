@@ -74,6 +74,7 @@ pub enum Command {
     Seek(f64),
     SeekAcknowledged(f64, Sender<()>),
     Volume(f64),
+    VolumeAcknowledged(f64, Sender<()>),
     Shuffle,
     SetShuffle(bool),
     SetRepeat(bool),
@@ -124,6 +125,20 @@ impl PendingSeek {
     pub fn position(&self) -> Option<f64> {
         match self.completed.try_recv() {
             Err(mpsc::TryRecvError::Empty) => Some(self.position),
+            _ => None,
+        }
+    }
+}
+
+/// Holds the requested volume until the playback thread has applied it.
+pub struct PendingVolume {
+    volume: f64,
+    completed: Receiver<()>,
+}
+impl PendingVolume {
+    pub fn volume(&self) -> Option<f64> {
+        match self.completed.try_recv() {
+            Err(mpsc::TryRecvError::Empty) => Some(self.volume),
             _ => None,
         }
     }
@@ -608,20 +623,22 @@ impl Player {
                         Command::SeekAcknowledged(position, ack) => {
                             (Command::Seek(position), Some(ack))
                         }
+                        Command::VolumeAcknowledged(volume, ack) => {
+                            (Command::Volume(volume), Some(ack))
+                        }
                         cmd => (cmd, None),
                     };
                     if !matches!(cmd, Command::Metadata(_)) {
                         s.error.clear();
                     }
-                    if (integrations::get_secret("google-refresh").is_err()
+                    if !matches!(
+                        cmd,
+                        Command::Stop
+                            | Command::Volume(_)
+                            | Command::Pause(true)
+                            | Command::Metadata(_)
+                    ) && (integrations::get_secret("google-refresh").is_err()
                         || integrations::get_secret("google-name").is_err())
-                        && !matches!(
-                            cmd,
-                            Command::Stop
-                                | Command::Volume(_)
-                                | Command::Pause(true)
-                                | Command::Metadata(_)
-                        )
                     {
                         continue;
                     }
@@ -646,7 +663,9 @@ impl Player {
                         m.interrupt();
                     }
                     match cmd {
-                        Command::SeekAcknowledged(..) => unreachable!(),
+                        Command::SeekAcknowledged(..) | Command::VolumeAcknowledged(..) => {
+                            unreachable!()
+                        }
                         Command::Metadata(updates) => {
                             crate::queue_metadata::apply(&mut s, updates);
                         }
@@ -1050,6 +1069,16 @@ impl Player {
             completed,
         }
     }
+    pub fn set_volume_with_preview(&self, volume: f64) -> PendingVolume {
+        let volume = if volume.is_finite() {
+            volume.clamp(0., 100.)
+        } else {
+            self.state.lock().unwrap().volume
+        };
+        let (ack, completed) = mpsc::channel();
+        self.send(Command::VolumeAcknowledged(volume, ack));
+        PendingVolume { volume, completed }
+    }
     pub fn activate_row(&self, action: RowPlaybackAction, start: impl FnOnce()) {
         match action {
             RowPlaybackAction::Start => start(),
@@ -1245,6 +1274,26 @@ mod tests {
         assert_eq!(latest.position(), None);
         drop(rx);
         assert_eq!(player.seek_with_preview(20.).position(), None);
+    }
+
+    #[test]
+    fn preview_waits_for_its_own_volume_and_releases_on_completion() {
+        let (tx, rx) = mpsc::channel();
+        let player = Player {
+            tx,
+            state: Arc::new(Mutex::new(snapshot())),
+        };
+        let first = player.set_volume_with_preview(35.);
+        let latest = player.set_volume_with_preview(120.);
+        assert_eq!(latest.volume(), Some(100.));
+        // An earlier volume update finishing must not release a newer preview.
+        drop(rx.recv().unwrap());
+        assert_eq!(first.volume(), None);
+        assert_eq!(latest.volume(), Some(100.));
+        drop(rx.recv().unwrap());
+        assert_eq!(latest.volume(), None);
+        drop(rx);
+        assert_eq!(player.set_volume_with_preview(50.).volume(), None);
     }
 
     #[test]
