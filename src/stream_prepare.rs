@@ -434,9 +434,11 @@ fn replacement_matches(track: &Track, item: &Value) -> bool {
     item["id"].as_str().is_some()
         && replacement_title_similarity(title, &track.title) >= 0.8
         && (duration - track.duration).abs() <= 3.
-        && artist_parts(channel)
-            .iter()
-            .any(|artist| artist_parts(&track.artist).contains(artist))
+        && artist_parts(channel).iter().any(|candidate| {
+            artist_parts(&track.artist)
+                .iter()
+                .any(|saved| artist_matches(candidate, saved))
+        })
 }
 
 fn replacement_title_similarity(candidate: &str, stored: &str) -> f64 {
@@ -475,6 +477,39 @@ fn artist_parts(value: &str) -> Vec<String> {
         .map(normalize)
         .filter(|part| !part.is_empty())
         .collect()
+}
+
+fn artist_matches(candidate: &str, saved: &str) -> bool {
+    if candidate == saved {
+        return true;
+    }
+    let left: Vec<char> = candidate.chars().collect();
+    let right: Vec<char> = saved.chars().collect();
+    let min_len = left.len().min(right.len());
+    let max_edits = if min_len >= 16 {
+        2
+    } else if min_len >= 6 {
+        1
+    } else {
+        return false;
+    };
+    left.len().abs_diff(right.len()) <= max_edits && edit_distance(&left, &right) <= max_edits
+}
+
+fn edit_distance(left: &[char], right: &[char]) -> usize {
+    let mut previous: Vec<usize> = (0..=right.len()).collect();
+    let mut current = vec![0; right.len() + 1];
+    for (i, &left_char) in left.iter().enumerate() {
+        current[0] = i + 1;
+        for (j, &right_char) in right.iter().enumerate() {
+            let cost = usize::from(left_char != right_char);
+            current[j + 1] = (previous[j + 1] + 1)
+                .min(current[j] + 1)
+                .min(previous[j] + cost);
+        }
+        std::mem::swap(&mut previous, &mut current);
+    }
+    previous[right.len()]
 }
 
 fn normalize(value: &str) -> String {
@@ -1003,6 +1038,43 @@ mod tests {
         });
 
         assert!(replacement_matches(&track, &candidate));
+    }
+    #[test]
+    fn known_bwv_83_replacement_tolerates_topic_channel_typo() {
+        let track = Track {
+            id: 1,
+            playlist_index: 1,
+            url: "https://www.youtube.com/watch?v=__nvAXfS0oI".into(),
+            title:
+                "Erfreute Zeit im neuen Bunde, BWV 83: 1. Arie (Alt) - Erfreute Zeit im neuen Bunde"
+                    .into(),
+            artist: "Rudolf Lutz · Orchester der J.S. Bach-Stiftung · Alex Potter".into(),
+            duration: 402.,
+            thumbnail: None,
+            unavailable: Some("UNAVAILABLE".into()),
+        };
+        let candidate = json!({
+            "id": "9Nb9EuHfyC0",
+            "title": "Erfreute Zeit im neuen Bunde, BWV 83: I. Arie (Alt) - Erfreute Zeit im neuen Bunde (live)",
+            "channel": "Orchester der J. S. Bach-Siftung - Topic",
+            "duration": 402.
+        });
+
+        assert!(replacement_matches(&track, &candidate));
+    }
+    #[test]
+    fn artist_matching_rejects_short_name_typos_and_unrelated_artists() {
+        assert!(artist_matches(
+            "orchesterderjsbachsiftung",
+            "orchesterderjsbachstiftung"
+        ));
+        assert!(artist_matches("mathewwhite", "matthewwhite"));
+        assert!(!artist_matches("back", "bach"));
+        assert!(!artist_matches("janebach", "johnbach"));
+        assert!(!artist_matches(
+            "differentorchestra",
+            "orchesterderjsbachstiftung"
+        ));
     }
     #[test]
     #[ignore = "read-only live YouTube replacement compatibility probe"]
