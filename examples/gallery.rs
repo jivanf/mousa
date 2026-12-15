@@ -17,6 +17,7 @@ pub struct Gallery {
     shuffle: bool,
     repeat: bool,
     volume_value: f32,
+    audible_volume: f32,
     elapsed: f32,
     subscriptions: Vec<Subscription>,
     only_player: bool,
@@ -31,6 +32,9 @@ impl Gallery {
         let subscriptions = vec![
             cx.subscribe(&volume, |this, _, e: &BarChange, cx| {
                 this.volume_value = e.value;
+                if e.value > 0. {
+                    this.audible_volume = e.value;
+                }
                 cx.notify();
             }),
             cx.subscribe(&seek, |this, _, e: &BarChange, cx| {
@@ -60,6 +64,7 @@ impl Gallery {
             shuffle: false,
             repeat: true,
             volume_value: 0.48,
+            audible_volume: 0.48,
             elapsed: 14.,
             subscriptions,
             only_player: state == "player",
@@ -257,7 +262,12 @@ impl Render for Gallery {
                     false,
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.volume_value = if this.volume_value == 0. { 0.48 } else { 0. };
+                    this.volume_value = if this.volume_value > 0. {
+                        this.audible_volume = this.volume_value;
+                        0.
+                    } else {
+                        this.audible_volume.max(0.01)
+                    };
                     this.volume
                         .update(cx, |s, cx| s.sync(this.volume_value, false, cx));
                     cx.notify();
@@ -267,6 +277,7 @@ impl Render for Gallery {
             .child(
                 div()
                     .w(layout::time_label())
+                    .text_right()
                     .font_family(font::MONO)
                     .font_weight(FontWeight::BOLD)
                     .child(format!("{}%", (self.volume_value * 100.).round() as u32)),

@@ -739,8 +739,9 @@ impl Bar {
         self
     }
     pub fn sync(&mut self, value: f32, disabled: bool, cx: &mut Context<Self>) {
-        if !self.dragging && (self.value != value || self.disabled != disabled) {
-            self.value = value.clamp(0., 1.);
+        let value = value.clamp(0., 1.);
+        if !self.dragging && ((self.value - value).abs() > 1e-6 || self.disabled != disabled) {
+            self.value = value;
             self.disabled = disabled;
             cx.notify();
         }
@@ -786,7 +787,13 @@ impl Render for Bar {
             .w_full()
             .h(size::control())
             .flex_shrink_0()
-            .cursor_pointer()
+            .when(!self.disabled, |d| {
+                if self.dragging {
+                    d.cursor_grabbing()
+                } else {
+                    d.cursor_pointer()
+                }
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, w, cx| {
@@ -847,8 +854,9 @@ impl Render for Bar {
                             } else {
                                 color::lime()
                             })
-                            .border_r(border::strong())
-                            .border_color(color::ink()),
+                            .when(value > 0. && value < 1., |d| {
+                                d.border_r(border::strong()).border_color(color::ink())
+                            }),
                     ),
             )
             .child(
