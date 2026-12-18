@@ -177,6 +177,8 @@ struct DownloadOptions {
     format: Option<String>,
     /// Replace an existing file with the same name. Defaults to false.
     overwrite: Option<bool>,
+    /// Maximum number of new tracks to download in this job (already-downloaded tracks are skipped without counting toward the limit).
+    max_downloads: Option<usize>,
 }
 #[derive(Deserialize, schemars::JsonSchema)]
 struct DownloadTrackArgs {
@@ -220,6 +222,7 @@ fn download_request(
             .to_ascii_lowercase(),
         overwrite: options.overwrite.unwrap_or(false),
         numbered,
+        max_downloads: options.max_downloads,
     })
 }
 
