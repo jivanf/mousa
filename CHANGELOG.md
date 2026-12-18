@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.0](https://github.com/jivanf/mousa/compare/v0.7.6...v0.8.0) - 2026-12-18
+
+### Features
+
+- *(accounts)* Add yt-dlp authentication via OS keyring and MCP (#79)
+- *(mcp)* Pace downloads with resume skipping and rate-limit backoff (#78)
+
+### Fixes and performance
+
+- *(playback)* Tolerate minor typos in replacement artist matching (#76)
+- *(playback)* Make volume slider updates immediate and bounce-free (#77)
+- *(playback)* Retry startup stream preparation (#67)
+- *(queue)* Preserve artist credits in queued tracks (#75)
+- *(ui)* Unify track lead column dimensions across listings (#74)
+
 ## [0.7.6](https://github.com/jivanf/mousa/compare/v0.7.5...v0.7.6) - 2026-12-08
 
 ### Fixes and performance
