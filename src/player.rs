@@ -284,12 +284,20 @@ fn unavailable_error(track: &Track, status: &'static str, prepared: bool) -> Opt
     }
 }
 
+fn refresh_mpv_ytdlp_auth(mpv: &Mpv, slot: &mut Option<crate::ytdlp_auth::YtdlpAuthGuard>) {
+    let guard = crate::ytdlp_auth::prepare_or_none();
+    let options = guard.mpv_ytdl_raw_options("check-formats=");
+    let _ = mpv.set_property("ytdl-raw-options", options.as_str());
+    *slot = Some(guard);
+}
+
 fn stage_successor(
     mpv: &Mpv,
     track: &Track,
     index: usize,
     preparation: Option<Preparation>,
     metrics: &Metrics,
+    ytdlp_auth: &mut Option<crate::ytdlp_auth::YtdlpAuthGuard>,
 ) -> Option<QueuedTrack> {
     let preparation_id = preparation.as_ref().map(|p| p.id);
     let (stream, status) = preparation
@@ -309,6 +317,7 @@ fn stage_successor(
             replacement,
         )
     } else {
+        refresh_mpv_ytdlp_auth(mpv, ytdlp_auth);
         (mpv.command("loadfile", &[&track.url, "append"]), None)
     };
     result.ok().map(|_| QueuedTrack {
@@ -327,6 +336,7 @@ fn load_track(
     preparation: Option<Preparation>,
     metrics: &Metrics,
     playback_id: u64,
+    ytdlp_auth: &mut Option<crate::ytdlp_auth::YtdlpAuthGuard>,
 ) -> (Result<(), String>, bool, &'static str, Option<String>) {
     let preparation_id = preparation.as_ref().map(|p| p.id);
     let (stream, status) = preparation
@@ -352,6 +362,7 @@ fn load_track(
     } else {
         status
     };
+    refresh_mpv_ytdlp_auth(mpv, ytdlp_auth);
     (
         mpv.command("loadfile", &[&track.url, "replace"])
             .map_err(|error| {
@@ -442,6 +453,7 @@ impl Player {
             }
             let mut preparation: Option<Preparation> = None;
             let mut queued: Option<QueuedTrack> = None;
+            let mut ytdlp_auth: Option<crate::ytdlp_auth::YtdlpAuthGuard> = None;
             let saved = output.lock().unwrap().clone();
             // Credential checks and resolution happen on the worker, without holding UI state.
             let signed_in = !saved.stopped
@@ -857,6 +869,7 @@ impl Player {
                         active_preparation.take(),
                         &metrics,
                         playback_id,
+                        &mut ytdlp_auth,
                     );
                     if let Some(timing) = measurement.as_mut() {
                         timing.preparation_status(status);
@@ -955,6 +968,7 @@ impl Player {
                                 m.fallback("startup_timeout", &metrics);
                             }
                             loaded = s.current().is_some_and(|track| {
+                                refresh_mpv_ytdlp_auth(&mpv, &mut ytdlp_auth);
                                 match mpv.command("loadfile", &[&track.url, "replace"]) {
                                     Ok(()) => {
                                         let _ = mpv.set_property("pause", s.paused);
@@ -1012,7 +1026,14 @@ impl Player {
                     {
                         // Remove completed playlist entries before appending one successor.
                         clear_successor(&mpv, &mut queued);
-                        queued = stage_successor(&mpv, track, index, preparation.take(), &metrics);
+                        queued = stage_successor(
+                            &mpv,
+                            track,
+                            index,
+                            preparation.take(),
+                            &metrics,
+                            &mut ytdlp_auth,
+                        );
                     }
                 }
                 if !scrobbled
@@ -1209,12 +1230,13 @@ mod tests {
         mpv.command("loadfile", &[&tracks[0].url]).unwrap();
         let metrics = Metrics::silent();
         // A queue edit replaces a staged entry before playback starts.
-        let mut queued = stage_successor(&mpv, &tracks[2], 2, None, &metrics);
+        let mut ytdlp_auth = None;
+        let mut queued = stage_successor(&mpv, &tracks[2], 2, None, &metrics, &mut ytdlp_auth);
         assert!(queued.is_some());
         clear_successor(&mpv, &mut queued);
         assert!(queued.is_none());
-        assert!(stage_successor(&mpv, &tracks[1], 1, None, &metrics).is_some());
-        assert!(stage_successor(&mpv, &tracks[2], 2, None, &metrics).is_some());
+        assert!(stage_successor(&mpv, &tracks[1], 1, None, &metrics, &mut ytdlp_auth).is_some());
+        assert!(stage_successor(&mpv, &tracks[2], 2, None, &metrics, &mut ytdlp_auth).is_some());
         mpv.set_property("pause", false).unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         let mut ended = 0;

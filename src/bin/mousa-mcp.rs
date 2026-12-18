@@ -2,7 +2,7 @@ use mousa::{
     catalog::Destination,
     control::{self, PageRequest, PlayerAction, QueueAction, Request},
     db::Track,
-    downloads,
+    downloads, ytdlp_auth,
 };
 use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
@@ -205,6 +205,13 @@ struct DownloadPlaylistArgs {
 struct DownloadIdArgs {
     id: String,
 }
+#[derive(Deserialize, schemars::JsonSchema)]
+struct ConfigureYtdlpAuthArgs {
+    /// Netscape cookies.txt content to store securely in the OS keyring for yt-dlp (--cookies). Provide this or `cookies_from_browser`, not both.
+    cookies: Option<String>,
+    /// Browser specification for yt-dlp (--cookies-from-browser), e.g. `firefox` or `chrome:Default`. Provide this or `cookies`, not both.
+    cookies_from_browser: Option<String>,
+}
 
 fn download_request(
     collection: String,
@@ -346,6 +353,47 @@ impl MousaMcp {
             .cancel(&a.id)
             .map(|job| Json(json!(job)))
             .ok_or_else(|| invalid(format!("download job '{}' was not found", a.id)))
+    }
+
+    #[tool(
+        description = "Configure yt-dlp authentication stored securely in the OS keyring for all Mousa playback, catalog, import, and download requests. Provide either Netscape cookies.txt content (`cookies`) or a browser spec (`cookies_from_browser`), not both. Credentials are never returned."
+    )]
+    fn configure_ytdlp_auth(
+        &self,
+        Parameters(a): Parameters<ConfigureYtdlpAuthArgs>,
+    ) -> Result<Json<Value>, ErrorData> {
+        let status = match (a.cookies, a.cookies_from_browser) {
+            (Some(cookies), None) => ytdlp_auth::configure_cookies(&cookies).map_err(invalid)?,
+            (None, Some(browser)) => {
+                ytdlp_auth::configure_cookies_from_browser(&browser).map_err(invalid)?
+            }
+            _ => {
+                return Err(invalid(
+                    "provide exactly one of cookies or cookies_from_browser",
+                ));
+            }
+        };
+        Ok(Json(json!(status)))
+    }
+
+    #[tool(
+        description = "Check whether yt-dlp authentication is configured in the OS keyring without exposing credentials.",
+        annotations(read_only_hint = true)
+    )]
+    fn get_ytdlp_auth_status(&self) -> Result<Json<Value>, ErrorData> {
+        ytdlp_auth::status()
+            .map(|status| Json(json!(status)))
+            .map_err(invalid)
+    }
+
+    #[tool(
+        description = "Clear stored yt-dlp authentication credentials from the OS keyring.",
+        annotations(destructive_hint = true)
+    )]
+    fn clear_ytdlp_auth(&self) -> Result<Json<Value>, ErrorData> {
+        ytdlp_auth::clear()
+            .map(|status| Json(json!(status)))
+            .map_err(invalid)
     }
 
     #[tool(
@@ -799,16 +847,20 @@ mod tests {
             "move_playlist_entries",
             "refresh_library",
             "refresh_playlist",
+            "configure_ytdlp_auth",
+            "get_ytdlp_auth_status",
+            "clear_ytdlp_auth",
         ] {
             assert!(names.contains(&expected), "missing tool {expected}");
         }
-        assert_eq!(names.len(), 40);
+        assert_eq!(names.len(), 43);
         for destructive in [
             "delete_playlist",
             "remove_playlist_entries",
             "remove_from_queue",
             "clear_queue",
             "cancel_download",
+            "clear_ytdlp_auth",
         ] {
             let tool = tools.iter().find(|tool| tool.name == destructive).unwrap();
             assert_eq!(

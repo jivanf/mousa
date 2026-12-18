@@ -387,6 +387,7 @@ fn replacement_fallback_query(title: &str, artist: &str) -> Option<String> {
 }
 
 fn replacement_candidates(query: &str, cancel: &AtomicBool) -> Option<Vec<Value>> {
+    let _auth = crate::ytdlp_auth::prepare_or_none();
     let mut command = Command::new(crate::integrations::ytdlp_path());
     #[cfg(target_os = "windows")]
     {
@@ -404,9 +405,9 @@ fn replacement_candidates(query: &str, cancel: &AtomicBool) -> Option<Vec<Value>
         "1",
         "--playlist-end",
         "20",
-        "--",
-        &format!("ytsearch20:{query}"),
     ]);
+    _auth.apply(&mut command);
+    command.args(["--", &format!("ytsearch20:{query}")]);
     let bytes = command_output(command, cancel, Duration::from_secs(25)).ok()?;
     #[derive(serde::Deserialize)]
     struct SearchResults {
@@ -561,6 +562,7 @@ fn resolve_url(url: &str, cancel: &AtomicBool) -> Result<Stream, ResolveError> {
     if cancel.load(Ordering::Relaxed) {
         return Err("cancelled".into());
     }
+    let _auth = crate::ytdlp_auth::prepare_or_none();
     let mut command = Command::new(crate::integrations::ytdlp_path());
     #[cfg(target_os = "windows")]
     {
@@ -582,9 +584,9 @@ fn resolve_url(url: &str, cancel: &AtomicBool) -> Result<Stream, ResolveError> {
         "1",
         "-f",
         "bestaudio/best",
-        "--",
-        url,
     ]);
+    _auth.apply(&mut command);
+    command.args(["--", url]);
     resolve_command(command, cancel, Duration::from_secs(25))
 }
 fn resolve_command(

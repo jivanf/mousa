@@ -52,26 +52,27 @@ pub fn fetch(destination: &Destination, cancelled: &impl Fn() -> bool) -> Result
 }
 
 fn metadata(url: &str, cancelled: &impl Fn() -> bool) -> Result<Option<Value>> {
+    let _auth = crate::ytdlp_auth::prepare_or_none();
     let mut command = Command::new(crate::integrations::ytdlp_path());
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000);
     }
+    command.args([
+        "--ignore-config",
+        "--flat-playlist",
+        "--skip-download",
+        "--dump-single-json",
+        "--no-warnings",
+        "--socket-timeout",
+        "10",
+        "--retries",
+        "1",
+    ]);
+    _auth.apply(&mut command);
     let mut child = command
-        .args([
-            "--ignore-config",
-            "--flat-playlist",
-            "--skip-download",
-            "--dump-single-json",
-            "--no-warnings",
-            "--socket-timeout",
-            "10",
-            "--retries",
-            "1",
-            "--",
-            url,
-        ])
+        .args(["--", url])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
