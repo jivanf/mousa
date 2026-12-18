@@ -121,23 +121,24 @@ pub fn import_url(input: &str) -> Result<Vec<Track>> {
             ),
         "Only YouTube URLs are supported"
     );
+    let _auth = crate::ytdlp_auth::prepare_or_none();
     let mut command = std::process::Command::new(ytdlp_path());
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
+    command.args([
+        "--flat-playlist",
+        "--dump-single-json",
+        "--skip-download",
+        "--no-warnings",
+        "--socket-timeout",
+        "20",
+    ]);
+    _auth.apply(&mut command);
     let mut child = command
-        .args([
-            "--flat-playlist",
-            "--dump-single-json",
-            "--skip-download",
-            "--no-warnings",
-            "--socket-timeout",
-            "20",
-            "--",
-            url.as_str(),
-        ])
+        .args(["--", url.as_str()])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()

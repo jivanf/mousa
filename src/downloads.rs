@@ -421,6 +421,7 @@ fn download_one(
     ));
     fs::create_dir_all(&temporary).map_err(|e| DownloadError::Other(e.into()))?;
     let template = temporary.join("source.%(ext)s");
+    let _auth = crate::ytdlp_auth::prepare_or_none();
     let mut command = Command::new(integrations::ytdlp_path());
     command.args([
         "--no-playlist",
@@ -438,7 +439,9 @@ fn download_one(
         "bestaudio/best",
         "-o",
     ]);
-    command.arg(&template).args(["--", &track.url]);
+    command.arg(&template);
+    _auth.apply(&mut command);
+    command.args(["--", &track.url]);
     let (output, stderr) = run_child(command, cancelled)
         .context("yt-dlp could not download the track")
         .map_err(DownloadError::Other)?;

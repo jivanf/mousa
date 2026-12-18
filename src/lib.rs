@@ -28,3 +28,4 @@ pub mod view_state;
 pub mod windows_media;
 
 pub mod track_selection;
+pub mod ytdlp_auth;
