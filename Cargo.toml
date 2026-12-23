@@ -11,6 +11,9 @@ resolver = "3"
 
 [dependencies]
 anyhow = "1"
+flate2 = "1"
+tar = "0.4"
+tempfile = "3"
 gpui = "=0.2.2"
 gpui-component = { version = "=0.5.1", default-features = false }
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -43,9 +46,6 @@ keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 keyring = { version = "3", features = ["windows-native"] }
 raw-window-handle = "0.6"
 windows = { version = "0.61", features = ["Foundation", "Media", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
-
-[dev-dependencies]
-tempfile = "3"
 
 [target.'cfg(windows)'.dev-dependencies]
 windows = { version = "0.61", features = ["Media_Control"] }

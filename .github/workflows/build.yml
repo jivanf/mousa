@@ -68,6 +68,8 @@ jobs:
       - name: Build and test Linux
         if: runner.os == 'Linux'
         run: |
+          MOUSA_PLAYBACK_BUNDLE="$(bash scripts/playback-bundle.sh)"
+          export MOUSA_PLAYBACK_BUNDLE
           cargo test --workspace --locked
           cargo build --workspace --release --locked
           test "$(target/release/mousa --version)" = "Mousa $VERSION"
@@ -104,7 +106,7 @@ jobs:
           Version: $VERSION
           Architecture: amd64
           Maintainer: Mousa contributors <noreply@github.com>
-          Depends: libmpv2, yt-dlp
+          Depends: libmpv2, ffmpeg
           Section: sound
           Priority: optional
           Homepage: https://github.com/jivanf/mousa

@@ -106,6 +106,22 @@ the automation. Local agent commits still require the post-commit installation
 skill; GitHub's ephemeral bot checkout is validated by the platform installer
 and build jobs, not by accessing a developer's workstation.
 
+## Playback dependencies
+
+The Windows installer and Linux x86_64 packaging script verify pinned Deno
+downloads and include the runtime and its license inside the Mousa executable.
+Linux also embeds the standalone yt-dlp build with the YouTube challenge solver.
+On Windows, the launcher already installs yt-dlp beside Mousa. Keeping the new
+files inside the app lets older launchers install them during an ordinary update.
+
+The first use extracts the tools into a per-user cache keyed by archive digest.
+Removing that cache while Mousa is closed causes a fresh extraction on the next
+launch. No separate runtime download is needed on the user's machine. When
+updating the pins, check the platform digests and license files, then run the
+packaged workspace tests and the ignored `youtube_prepared_stream_plays` test
+with `MOUSA_PLAYBACK_BUNDLE` set to the absolute path of the generated archive.
+Linux packaging requires curl, unzip, sha256sum and tar.
+
 ## Required compatibility recovery
 
 When the library schema is newer than the running build supports, Mousa opens

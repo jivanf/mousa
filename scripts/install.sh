@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Other source builds continue to use the system playback tools.
+if [[ "$(uname -m)" == x86_64 ]]; then
+  MOUSA_PLAYBACK_BUNDLE="$(bash scripts/playback-bundle.sh)"
+  export MOUSA_PLAYBACK_BUNDLE
+fi
 cargo build --release --locked
 install -Dm755 target/release/mousa "$HOME/.local/bin/mousa"
 install -Dm755 target/release/mousa-mcp "$HOME/.local/bin/mousa-mcp"

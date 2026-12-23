@@ -2351,6 +2351,8 @@ impl Render for Mousa {
 }
 fn main() {
     bootstrap::dispatch();
+    #[cfg(bundled_playback)]
+    integrations::register_playback_bundle(include_bytes!(env!("MOUSA_PLAYBACK_BUNDLE")));
     Application::new().with_assets(ui::Assets).run(|cx| {
         ui::init(cx);
         cx.bind_keys([
