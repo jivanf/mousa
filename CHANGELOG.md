@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1](https://github.com/jivanf/mousa/compare/v0.8.0...v0.8.1) - 2026-12-23
+
+### Fixes and performance
+
+- *(playback)* Bundle Deno to restore YouTube stream preparation (#81)
+
 ## [0.8.0](https://github.com/jivanf/mousa/compare/v0.7.6...v0.8.0) - 2026-12-18
 
 ### Features
