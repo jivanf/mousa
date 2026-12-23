@@ -284,9 +284,14 @@ fn unavailable_error(track: &Track, status: &'static str, prepared: bool) -> Opt
     }
 }
 
+fn mpv_ytdlp_options(runtime: &str) -> String {
+    // mpv length quoting keeps spaces and commas in the runtime path intact.
+    format!("check-formats=,js-runtimes=%{}%{runtime}", runtime.len())
+}
+
 fn refresh_mpv_ytdlp_auth(mpv: &Mpv, slot: &mut Option<crate::ytdlp_auth::YtdlpAuthGuard>) {
     let guard = crate::ytdlp_auth::prepare_or_none();
-    let options = guard.mpv_ytdl_raw_options("check-formats=");
+    let options = guard.mpv_ytdl_raw_options(&mpv_ytdlp_options(&crate::playback_tools::runtime()));
     let _ = mpv.set_property("ytdl-raw-options", options.as_str());
     *slot = Some(guard);
 }
@@ -422,12 +427,14 @@ impl Player {
                 m.set_property("ytdl-format", "bestaudio/best")?;
                 // Metadata can advertise streams that the CDN rejects. The fallback
                 // must test the selected format and try another before handing it to mpv.
-                m.set_property("ytdl-raw-options", "check-formats=")?;
+                m.set_property(
+                    "ytdl-raw-options",
+                    mpv_ytdlp_options(&crate::playback_tools::runtime()).as_str(),
+                )?;
                 m.set_property("idle", "yes")?;
                 m.set_property("gapless-audio", "yes")?;
                 m.set_property("audio-samplerate", 48000i64)?;
                 m.set_property("prefetch-playlist", "yes")?;
-                #[cfg(target_os = "windows")]
                 m.set_property(
                     "script-opts",
                     format!(
@@ -1115,6 +1122,17 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mpv_accepts_a_runtime_path_with_spaces_and_commas() {
+        let runtime = "deno:C:/User Files/Mousa, cache/deno.exe";
+        let options = mpv_ytdlp_options(runtime);
+        let mpv = Mpv::with_initializer(|m| m.set_property("ytdl-raw-options", options.as_str()))
+            .unwrap();
+        let parsed = mpv.get_property::<String>("ytdl-raw-options").unwrap();
+        assert!(parsed.contains(runtime), "{parsed}");
+        assert!(parsed.contains("check-formats"));
+    }
 
     #[test]
     fn row_playback_starts_inactive_tracks_and_toggles_the_current_track() {

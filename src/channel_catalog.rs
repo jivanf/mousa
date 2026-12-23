@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
     io::Read,
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Duration, Instant},
 };
 
@@ -53,7 +53,7 @@ pub fn fetch(destination: &Destination, cancelled: &impl Fn() -> bool) -> Result
 
 fn metadata(url: &str, cancelled: &impl Fn() -> bool) -> Result<Option<Value>> {
     let _auth = crate::ytdlp_auth::prepare_or_none();
-    let mut command = Command::new(crate::integrations::ytdlp_path());
+    let mut command = crate::integrations::ytdlp_command();
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;

@@ -11,7 +11,24 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+pub use crate::playback_tools::register_playback_bundle;
+
+pub(crate) fn ytdlp_command() -> std::process::Command {
+    let mut command = std::process::Command::new(ytdlp_path());
+    if crate::playback_tools::directory().is_some() {
+        command.arg("--no-js-runtimes");
+    }
+    command
+        .arg("--js-runtimes")
+        .arg(crate::playback_tools::runtime());
+    command
+}
+
 pub fn ytdlp_path() -> std::path::PathBuf {
+    #[cfg(target_os = "linux")]
+    if let Some(dir) = crate::playback_tools::directory() {
+        return dir.join("yt-dlp");
+    }
     #[cfg(target_os = "windows")]
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
@@ -122,7 +139,7 @@ pub fn import_url(input: &str) -> Result<Vec<Track>> {
         "Only YouTube URLs are supported"
     );
     let _auth = crate::ytdlp_auth::prepare_or_none();
-    let mut command = std::process::Command::new(ytdlp_path());
+    let mut command = ytdlp_command();
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;

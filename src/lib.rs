@@ -12,6 +12,7 @@ pub mod mpris;
 mod playback_diagnostics;
 mod playback_metrics;
 mod playback_start;
+mod playback_tools;
 pub mod player;
 pub mod playlist_edit;
 pub mod playlist_editor;

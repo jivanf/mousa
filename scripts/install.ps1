@@ -73,7 +73,7 @@ try {
     Expand-Archive -LiteralPath "$deps\vulkan.zip" -DestinationPath "$deps\vulkan" -Force
     $vulkan = Join-Path $deps 'vulkan\VulkanRT-X64-1.4.363.0-Components'
     Copy-Item "$vulkan\x64\vulkan-1.dll", "$vulkan\VulkanRT-License.txt" -Destination $deps -Force
-    Get-VerifiedFile 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp.exe' "$deps\yt-dlp.exe" '33121d192d706e62f684a06f80918e3f3a8ba52ac3a65213b6951c39c7d9f555'
+    Get-VerifiedFile 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe' "$deps\yt-dlp.exe" '4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6'
     Get-VerifiedFile 'https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip' "$deps\ffmpeg.zip" '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba'
     Expand-Archive -LiteralPath "$deps\ffmpeg.zip" -DestinationPath "$deps\ffmpeg" -Force
     $ffmpegDir = Join-Path $deps 'ffmpeg\ffmpeg-9.0.2-essentials_build'
@@ -82,6 +82,15 @@ try {
     if (!(Test-Path -LiteralPath $ffmpeg) -or !(Test-Path -LiteralPath $ffmpegLicense)) { throw 'Could not extract FFmpeg.' }
     Copy-Item -LiteralPath $ffmpeg -Destination "$deps\ffmpeg.exe" -Force
     Copy-Item -LiteralPath $ffmpegLicense -Destination "$deps\FFmpeg-License.txt" -Force
+    if (!$WorkbenchOnly) {
+        Get-VerifiedFile 'https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip' "$deps\deno.zip" 'a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d'
+        Get-VerifiedFile 'https://raw.githubusercontent.com/denoland/deno/v2.9.10/LICENSE.md' "$deps\Deno-License.txt" 'f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588'
+        & tar -xf "$deps\deno.zip" -C $deps deno.exe
+        if ($LASTEXITCODE -ne 0) { throw 'Could not extract Deno.' }
+        & tar -czf "$deps\playback.tar.gz" -C $deps deno.exe Deno-License.txt
+        if ($LASTEXITCODE -ne 0) { throw 'Could not package Deno.' }
+    }
+    $previousBundle = $env:MOUSA_PLAYBACK_BUNDLE
     $previousLib = $env:LIB
     $previousFxc = $env:GPUI_FXC_PATH
     $previousPath = $env:PATH
@@ -91,6 +100,7 @@ try {
         if ($WorkbenchOnly) {
             & $cargo.Source build --release --locked --example workbench
         } else {
+            $env:MOUSA_PLAYBACK_BUNDLE = "$deps\playback.tar.gz"
             & $cargo.Source build --workspace --release --locked
         }
         if ($LASTEXITCODE -ne 0) { throw 'Mousa build failed.' }
@@ -104,6 +114,7 @@ try {
             }
         }
     } finally {
+        $env:MOUSA_PLAYBACK_BUNDLE = $previousBundle
         $env:LIB = $previousLib
         $env:GPUI_FXC_PATH = $previousFxc
         $env:PATH = $previousPath

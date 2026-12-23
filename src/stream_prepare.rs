@@ -149,7 +149,11 @@ impl Preparation {
         self.purpose == "startup"
             && (matches!(
                 reason.code,
-                "network_timeout" | "dns_failed" | "network_failed" | "remote_server_error"
+                "network_timeout"
+                    | "dns_failed"
+                    | "network_failed"
+                    | "remote_server_error"
+                    | "js_challenge_failed"
             ) || reason.code.starts_with("timeout_"))
             && STARTUP_RETRY_DELAYS
                 .get(self.startup_retries)
@@ -388,7 +392,7 @@ fn replacement_fallback_query(title: &str, artist: &str) -> Option<String> {
 
 fn replacement_candidates(query: &str, cancel: &AtomicBool) -> Option<Vec<Value>> {
     let _auth = crate::ytdlp_auth::prepare_or_none();
-    let mut command = Command::new(crate::integrations::ytdlp_path());
+    let mut command = crate::integrations::ytdlp_command();
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -563,7 +567,7 @@ fn resolve_url(url: &str, cancel: &AtomicBool) -> Result<Stream, ResolveError> {
         return Err("cancelled".into());
     }
     let _auth = crate::ytdlp_auth::prepare_or_none();
-    let mut command = Command::new(crate::integrations::ytdlp_path());
+    let mut command = crate::integrations::ytdlp_command();
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -577,9 +581,10 @@ fn resolve_url(url: &str, cancel: &AtomicBool) -> Result<Stream, ResolveError> {
         // YouTube can advertise formats whose media URLs return HTTP 403.
         "--check-formats",
         "--dump-single-json",
-        "--no-warnings",
+        // Retry a stalled format probe promptly. mpv retains its normal
+        // network timeout if preparation cannot reach the media server.
         "--socket-timeout",
-        "10",
+        "3",
         "--retries",
         "1",
         "-f",
@@ -705,7 +710,14 @@ fn resolver_failure_reason(diagnostic: &[u8]) -> &'static str {
     if let Some(reason) = unavailable_reason(diagnostic) {
         return reason;
     }
-    let text = String::from_utf8_lossy(diagnostic).to_ascii_lowercase();
+    // Verbose output echoes --socket-timeout and authentication flags even
+    // when the failure has nothing to do with the network or credentials.
+    let text = String::from_utf8_lossy(diagnostic)
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("[debug]"))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_ascii_lowercase();
     if text.contains("http error 403") || text.contains("forbidden") {
         "http_forbidden"
     } else if text.contains("http error 429") || text.contains("too many requests") {
@@ -725,6 +737,10 @@ fn resolver_failure_reason(diagnostic: &[u8]) -> &'static str {
         || text.contains("connection refused")
     {
         "network_failed"
+    } else if text.contains("challenge solving failed")
+        || text.contains("no supported javascript runtime")
+    {
+        "js_challenge_failed"
     } else if text.contains("sign in") || text.contains("login") || text.contains("cookies") {
         "authentication_required"
     } else if text.contains("unsupported url") || text.contains("no suitable extractor") {
@@ -879,6 +895,7 @@ mod tests {
             "network_failed",
             "remote_server_error",
             "timeout_webpage",
+            "js_challenge_failed",
         ] {
             preparation.outcome = Some(Outcome {
                 stream: Err(reason.into()),
@@ -905,6 +922,16 @@ mod tests {
 
     #[test]
     fn resolver_errors_are_classified_without_retaining_raw_diagnostics() {
+        assert_eq!(
+            resolver_failure_reason(b"[debug] Command-line config: ['--socket-timeout', '10', '--cookies-from-browser', 'firefox']\nWARNING: n challenge solving failed\nERROR: Requested format is not available"),
+            "js_challenge_failed"
+        );
+        assert_eq!(
+            resolver_failure_reason(
+                b"[debug] Command-line config: ['--socket-timeout']\nERROR: getaddrinfo failed"
+            ),
+            "dns_failed"
+        );
         assert_eq!(
             resolver_failure_reason(
                 b"ERROR: HTTP Error 403: Forbidden https://signed.example/?token=secret"
@@ -1316,12 +1343,21 @@ mod tests {
     #[ignore = "live YouTube URL preparation and muted playback; requires network and yt-dlp"]
     fn youtube_prepared_stream_plays() {
         use libmpv2::Mpv;
+        #[cfg(bundled_playback)]
+        {
+            crate::integrations::register_playback_bundle(include_bytes!(env!(
+                "MOUSA_PLAYBACK_BUNDLE"
+            )));
+            assert!(crate::playback_tools::runtime().starts_with("deno:"));
+        }
+        let resolving = Instant::now();
         let stream = resolve_url(
             &std::env::var("MOUSA_TEST_YOUTUBE_URL")
                 .unwrap_or_else(|_| "https://www.youtube.com/watch?v=jNQXAC9IVRw".into()),
             &AtomicBool::new(false),
         )
         .expect("URL preparation");
+        eprintln!("Stream resolved in {:?}", resolving.elapsed());
         assert!(stream.fresh());
         let mpv = Mpv::with_initializer(|m| {
             m.set_property("ao", "null")?;
@@ -1338,6 +1374,7 @@ mod tests {
         let start = Instant::now();
         loop {
             if mpv.get_property::<f64>("time-pos").unwrap_or(0.) > 0.1 {
+                eprintln!("Prepared playback advanced in {:?}", start.elapsed());
                 break;
             }
             assert!(
